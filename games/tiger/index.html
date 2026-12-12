@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="老虎吃小人：五横五竖棋盘上的围猎棋，可人机对战或双人同屏。15 个小人围住 2 只老虎，老虎跳吃小人，吃满 8 个获胜；移动过的小人不能再堆叠。">
+<title>老虎吃小人 · 鱼塘</title>
+<style>
+  :root{
+    --bg:#0b0d12;--panel:#141820;--panel2:#10141b;--line:#2a3040;--line2:#394154;
+    --text:#eef2f8;--muted:#96a0b5;--dim:#636f86;
+    --gold:#e8b45c;--gold-soft:rgba(232,180,92,.14);
+    --cyan:#6cc9dd;--tiger:#f2913d;--red:#e5484d;--green:#6ec9a4
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  body{min-height:100vh;min-height:100dvh;padding:0 20px calc(42px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse 70% 50% at 50% -12%,rgba(232,180,92,.13),transparent 65%),
+      radial-gradient(ellipse 50% 40% at 100% 100%,rgba(229,72,77,.07),transparent 70%),
+      var(--bg)}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px);opacity:.6}
+  .app{position:relative;z-index:1;width:100%;max-width:1040px;margin:0 auto}
+
+  .hero{text-align:center;padding:46px 0 26px}
+  .kicker{font:11px ui-monospace,"SFMono-Regular",Menlo,monospace;letter-spacing:.28em;color:var(--gold);margin-bottom:14px}
+  h1{font-family:Georgia,"Songti SC","SimSun",serif;font-size:clamp(32px,5vw,46px);letter-spacing:.12em;
+    margin:0 0 12px;font-weight:600;text-shadow:0 6px 28px rgba(0,0,0,.5)}
+  h1 em{font-style:normal;color:var(--gold)}
+  .sub{color:var(--muted);font-size:13px;line-height:1.95;margin:0 auto;max-width:580px}
+  .sub b{color:var(--gold);font-weight:500}
+  .back{display:inline-block;margin-top:16px;font-size:12px;color:var(--muted);text-decoration:none;
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px;transition:.2s}
+  .back:hover{color:var(--gold);border-color:rgba(232,180,92,.5)}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:26px;align-items:start;
+    max-width:1000px;margin:0 auto}
+  .board-wrap{min-width:0}
+  .board{position:relative;width:100%;max-width:620px;margin:0 auto;aspect-ratio:1;border-radius:18px;
+    border:1px solid #6b4a2f;overflow:hidden;
+    background:
+      radial-gradient(ellipse at 30% 18%,rgba(255,220,150,.13),transparent 62%),
+      repeating-linear-gradient(93deg,rgba(255,255,255,.022) 0 2px,transparent 2px 7px),
+      linear-gradient(145deg,#3e2c1f 0%,#2a1d14 52%,#1a110c 100%);
+    box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 0 80px rgba(0,0,0,.5)}
+  .board::before{content:"";position:absolute;inset:3.4%;border:1px solid rgba(232,180,92,.18);
+    border-radius:9px;pointer-events:none;z-index:1}
+  .board::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.28) 100%)}
+  .grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+  .grid line{stroke:rgba(255,219,150,.48);stroke-width:.55;stroke-linecap:round}
+  .grid circle{fill:rgba(255,225,170,.55)}
+
+  .axis{position:absolute;inset:0;pointer-events:none;z-index:3}
+  .axis span{position:absolute;font:9px ui-monospace,monospace;color:rgba(255,225,170,.32);
+    transform:translate(-50%,-50%);letter-spacing:.04em}
+  .axis.x span{top:1.8%;bottom:auto}
+  .axis.y span{left:2.2%;transform:translate(-50%,-50%)}
+
+  .points{position:absolute;inset:0;z-index:6}
+  .point{position:absolute;width:12%;height:12%;transform:translate(-50%,-50%);
+    border:0;background:transparent;padding:0;display:grid;place-items:center;
+    border-radius:50%;cursor:default;isolation:isolate}
+  .point.selectable{cursor:pointer}
+  .point:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .point.hint::after{content:"";position:absolute;inset:-2%;border-radius:50%;
+    border:2px dashed rgba(255,223,150,.9);animation:pulse 1.15s ease-in-out infinite;z-index:8}
+  .point.hint.eat::after{border-color:rgba(255,130,95,.98);box-shadow:0 0 20px rgba(255,90,60,.45)}
+  .point.hint.eat::before{content:"吃";position:absolute;top:-3%;right:-1%;z-index:11;
+    font:600 9px/1 ui-monospace,monospace;color:#2a0d06;background:var(--red);
+    border-radius:99px;padding:3px 5px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  @keyframes pulse{0%,100%{transform:scale(.94);opacity:.75}50%{transform:scale(1.04);opacity:1}}
+
+  .piece{position:relative;display:grid;place-items:center;width:82%;height:82%;border-radius:50%;
+    font-family:Georgia,"Songti SC","SimSun",serif;font-weight:700;line-height:1;
+    font-size:clamp(13px,3.2vmin,20px);user-select:none;
+    transition:transform .18s ease,box-shadow .18s ease}
+  .piece.kid{color:#062630;border:1px solid rgba(220,250,255,.85);
+    background:radial-gradient(circle at 32% 26%,#e9fdff 0%,#7bd3e6 38%,#2b8aa8 72%,#155069 100%);
+    box-shadow:0 5px 12px rgba(0,0,0,.45),inset 0 -4px 8px rgba(0,0,0,.18),inset 0 2px 3px rgba(255,255,255,.4)}
+  .piece.tiger{width:90%;height:90%;color:#2a1000;border:1px solid #ffe0a5;
+    background:
+      repeating-linear-gradient(115deg,transparent 0 9%,rgba(60,20,0,.32) 9% 13%,transparent 13% 23%),
+      radial-gradient(circle at 32% 25%,#ffe3a3 0%,#f5a13e 42%,#c9601a 72%,#7a2f08 100%);
+    box-shadow:0 6px 16px rgba(0,0,0,.5),0 0 20px rgba(245,145,50,.25),inset 0 -5px 10px rgba(0,0,0,.2);
+    text-shadow:0 1px 0 rgba(255,255,255,.35)}
+  .point.selected .piece{transform:scale(1.02);box-shadow:0 0 0 2px var(--gold),0 0 20px rgba(255,205,110,.5),0 8px 18px rgba(0,0,0,.45)}
+  .point.last-to .piece{animation:land .25s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes land{0%{transform:scale(.78)}100%{transform:scale(1)}}
+  .count{position:absolute;right:-7%;top:-4%;min-width:1.45em;height:1.45em;padding:0 .25em;
+    display:grid;place-items:center;border-radius:99px;background:#071c24;color:#bff3ff;
+    border:1px solid rgba(150,240,255,.55);font:600 9px/1 ui-monospace,monospace;
+    box-shadow:0 2px 7px rgba(0,0,0,.45)}
+
+  .legend{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+    margin-top:12px;color:var(--dim);font-size:10px;letter-spacing:.03em}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .legend i.kid{background:var(--cyan)}.legend i.tiger{background:var(--tiger)}
+  .legend i.ring{border:1px dashed var(--gold);background:transparent}
+  .legend span{white-space:nowrap}
+
+  .panel{display:flex;flex-direction:column;gap:13px}
+  .turn{display:flex;gap:12px;align-items:flex-start;background:var(--panel);
+    border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:13px;padding:15px 16px}
+  .turn.tigers{border-left-color:var(--tiger)}
+  .turn.over{border-left-color:var(--gold)}
+  .turn-dot{width:10px;height:10px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 12px var(--cyan);flex:none;margin-top:4px}
+  .turn.tigers .turn-dot{background:var(--tiger);box-shadow:0 0 12px var(--tiger)}
+  .turn.over .turn-dot{background:var(--gold);box-shadow:0 0 12px var(--gold)}
+  .turn b{display:block;font-size:14px;letter-spacing:.05em}
+  .turn span{display:block;margin-top:5px;font-size:11px;line-height:1.65;color:var(--muted)}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 11px}
+  .stat span{display:block;font:9px ui-monospace,monospace;color:var(--dim);letter-spacing:.08em;margin-bottom:5px}
+  .stat strong{font:600 21px Georgia,serif;color:var(--text)}
+  .stat strong em{font-style:normal;color:var(--gold)}
+  .stat small{font:11px ui-monospace,monospace;color:var(--dim);margin-left:2px}
+
+  .eaten-dots{display:flex;gap:5px;padding:0 2px}
+  .eaten-dots i{width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.08);transition:.25s}
+  .eaten-dots i.on{background:linear-gradient(90deg,var(--tiger),#ffcf7a);box-shadow:0 0 8px rgba(242,145,61,.5)}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .btn{font:inherit;font-size:12px;cursor:pointer;border-radius:9px;padding:10px 12px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.035);color:var(--text);transition:.18s}
+  .btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold);background:rgba(232,180,92,.08)}
+  .btn.primary{border-color:rgba(232,180,92,.5);background:rgba(232,180,92,.12);color:#f3d69c}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+
+  .setup{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    display:flex;flex-direction:column;gap:8px}
+  .setup-row{display:flex;align-items:center;gap:9px}
+  .setup-row[hidden]{display:none}
+  .setup-label{font:10px ui-monospace,monospace;letter-spacing:.14em;color:var(--dim);flex:none}
+  .seg{display:flex;gap:4px;flex:1;min-width:0}
+  .seg button{flex:1;min-width:0;font:inherit;font-size:11px;padding:6px 2px;border-radius:7px;cursor:pointer;
+    border:1px solid var(--line2);background:rgba(255,255,255,.03);color:var(--muted);transition:.18s;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seg button:hover{color:var(--text)}
+  .seg button.on{background:rgba(232,180,92,.14);border-color:rgba(232,180,92,.55);color:#f3d69c}
+
+  .log-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .log-head{font:10px ui-monospace,monospace;letter-spacing:.16em;color:var(--dim);margin-bottom:8px}
+  #log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:124px;overflow:auto}
+  #log li{display:flex;gap:8px;font:11px ui-monospace,monospace;line-height:1.55;color:var(--muted)}
+  #log li b{font-weight:400;color:var(--dim);min-width:24px}
+  #log li.empty{color:var(--dim)}
+
+  .rules{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+  .rules summary{cursor:pointer;padding:13px 0;font-size:12px;color:var(--muted);list-style:none;outline:none}
+  .rules summary::-webkit-details-marker{display:none}
+  .rules summary::after{content:"＋";float:right;color:var(--dim)}
+  .rules[open] summary::after{content:"－"}
+  .rules ul{margin:0 0 14px;padding-left:18px;color:var(--muted);font-size:11.5px;line-height:1.85}
+  .rules li{margin-bottom:5px}
+  .rules b{color:var(--text);font-weight:500}
+
+  .over{position:absolute;inset:0;z-index:30;display:grid;place-items:center;padding:22px;
+    background:rgba(6,4,2,.76);backdrop-filter:blur(5px)}
+  .over[hidden]{display:none}
+  .over-card{width:min(350px,100%);padding:26px 24px 22px;text-align:center;border-radius:18px;
+    background:linear-gradient(155deg,#241b13,#120e0b);border:1px solid rgba(232,180,92,.42);
+    box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 40px rgba(232,180,92,.08);
+    animation:pop .35s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes pop{from{transform:scale(.9) translateY(12px);opacity:0}to{transform:none;opacity:1}}
+  .over-ico{font-size:42px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+  .over-card h2{font-family:Georgia,"Songti SC",serif;font-size:23px;letter-spacing:.08em;margin:12px 0 8px;color:#ffe4ab}
+  .over-card p{margin:0 0 20px;color:var(--muted);font-size:12px;line-height:1.8}
+  .over-card .btn{width:100%;padding:11px 16px}
+
+  footer{margin-top:32px;text-align:center;color:var(--dim);font:10px ui-monospace,monospace;line-height:2}
+
+  @media(max-width:900px){
+    .layout{grid-template-columns:1fr;gap:20px}
+    .board{max-width:540px}
+    .panel{max-width:540px;margin:0 auto;width:100%}
+  }
+  @media(max-width:560px){
+    body{padding:0 14px calc(32px + env(safe-area-inset-bottom))}
+    .hero{padding:32px 0 20px}
+    h1{font-size:31px}
+    .sub{font-size:12px}
+    .board{border-radius:14px}
+    .stat strong{font-size:18px}
+    .btn{font-size:11px;padding:9px 10px}
+    #log{max-height:96px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .point.hint::after,.point.last-to .piece,.over-card{animation:none}
+    .piece{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div class="kicker">BOARD GAME · 人机对战</div>
+    <h1>老虎<em>吃小人</em></h1>
+    <p class="sub">五横五竖，二虎十五人。小人先走，把两只老虎围到<b>无法移动</b>；老虎跳过相邻的小人吃子，<b>吃满 8 个</b>即获胜。移动过的小人只能单独占一格，<b>不能再叠</b>。</p>
+    <a class="back" href="../">← 返回游戏合集</a>
+  </header>
+
+  <main class="layout">
+    <section class="board-wrap">
+      <div class="board" id="board" role="group" aria-label="五乘五老虎棋棋盘">
+        <svg class="grid" id="grid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="axis x" id="axisX" aria-hidden="true"></div>
+        <div class="axis y" id="axisY" aria-hidden="true"></div>
+        <div class="points" id="points"></div>
+        <div class="over" id="over" hidden>
+          <div class="over-card">
+            <div class="over-ico" id="overIco">🐯</div>
+            <h2 id="overTitle">老虎胜</h2>
+            <p id="overText"></p>
+            <button class="btn primary" id="again">再来一局</button>
+          </div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="kid"></i>小人</span>
+        <span><i class="tiger"></i>老虎</span>
+        <span><i class="ring"></i>可落子</span>
+        <span>×3 表示成叠（不可再叠）</span>
+        <span>A–E 从左到右 · 1–5 从上到下</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="turn kids" id="turnCard" aria-live="polite">
+        <span class="turn-dot"></span>
+        <div><b id="turnTitle">小人回合</b><span id="turnHint">选一个小人，沿横线或竖线走一格</span></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><span>剩余小人</span><strong id="kidTotal">15</strong></div>
+        <div class="stat"><span>老虎已吃</span><strong><em id="eatenNum">0</em><small>/8</small></strong></div>
+        <div class="stat"><span>手数</span><strong id="plyNum">0</strong></div>
+      </div>
+      <div class="eaten-dots" id="eatenDots" aria-hidden="true"></div>
+
+      <div class="setup">
+        <div class="setup-row">
+          <span class="setup-label">对战</span>
+          <div class="seg" id="modeSeg">
+            <button type="button" data-mode="pve-kid" class="on">我执小人</button>
+            <button type="button" data-mode="pve-tiger">我执老虎</button>
+            <button type="button" data-mode="pvp">双人</button>
+          </div>
+        </div>
+        <div class="setup-row" id="levelRow">
+          <span class="setup-label">难度</span>
+          <div class="seg" id="levelSeg">
+            <button type="button" data-level="1">简单</button>
+            <button type="button" data-level="2" class="on">普通</button>
+            <button type="button" data-level="3">困难</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="btn primary" id="restart">重开一局</button>
+        <button class="btn" id="undo">悔棋</button>
+      </div>
+
+      <div class="log-card">
+        <div class="log-head">落子记录</div>
+        <ol id="log"><li class="empty">选择棋子开始</li></ol>
+      </div>
+
+      <details class="rules">
+        <summary>玩法与胜负</summary>
+        <ul>
+          <li><b>开局：</b>两只老虎在 B2、D2；第五行每个点叠 3 个小人，共 15 个。小人先走。</li>
+          <li><b>小人：</b>每次从任意一点取 1 个，沿横线或竖线走到相邻的<b>空点</b>。目标点不能有老虎，也不能有其它小人。</li>
+          <li><b>不可堆叠：</b>开局那 5 个点上的成叠小人只会被取走、不会再增加；任何小人一旦移动，从此只能单独占一格，不能再和别的小人叠在一起。</li>
+          <li><b>老虎：</b>每次走一步到相邻空点；或者跳过相邻的一堆小人，落到正后方紧邻的空点，吃掉 1 个小人（一叠里有几个都只吃 1 个）。</li>
+          <li><b>小人胜：</b>两只老虎都无法移动（不能走步，也不能跳吃）时，小人获胜。只围住一只不算。</li>
+          <li><b>老虎胜：</b>累计吃掉 8 个小人；或者小人全部无路可走。</li>
+          <li><b>和棋：</b>连续 80 手没有吃子，判和。</li>
+          <li><b>人机：</b>可执小人或执老虎，难度对应搜索 2 / 4 / 6 层。</li>
+        </ul>
+      </details>
+    </aside>
+  </main>
+
+  <footer>人机 / 双人同屏 · 纯前端 · 无需登录 · 不保存棋局</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============ 规则常量与几何 ============ */
+const N=5, EAT_TO_WIN=8, DRAW_PLIES=80;
+const DIR=[[-1,0],[1,0],[0,-1],[0,1]];
+const NB=[], LINES=[];
+for(let i=0;i<25;i++){
+  const r=(i/5)|0, c=i%5, nb=[], lines=[];
+  for(const [dr,dc] of DIR){
+    const r1=r+dr, c1=c+dc;
+    if(r1<0||r1>4||c1<0||c1>4) continue;
+    const r2=r+2*dr, c2=c+2*dc;
+    const ok2=r2>=0&&r2<=4&&c2>=0&&c2<=4;
+    nb.push(r1*5+c1);
+    lines.push({n1:r1*5+c1, n2:ok2?r2*5+c2:-1});
+  }
+  NB.push(nb); LINES.push(lines);
+}
+const lab=c=>String.fromCharCode(65+(c%5))+(((c/5)|0)+1);
+
+const $=id=>document.getElementById(id);
+const pointsEl=$('points'), gridEl=$('grid');
+const turnCard=$('turnCard'), turnTitle=$('turnTitle'), turnHint=$('turnHint');
+const kidTotalEl=$('kidTotal'), eatenNumEl=$('eatenNum'), plyNumEl=$('plyNum');
+const eatenDotsEl=$('eatenDots'), logEl=$('log');
+const undoBtn=$('undo'), restartBtn=$('restart'), againBtn=$('again');
+const overEl=$('over'), overIco=$('overIco'), overTitle=$('overTitle'), overText=$('overText');
+const modeSeg=$('modeSeg'), levelSeg=$('levelSeg'), levelRow=$('levelRow');
+
+/* ============ 状态 ============
+   t    两只老虎所在格（0-24）
+   st   第五行 5 个点各自还剩几个没动过的小人（只会变少）
+   sg   已经移动过的小人，位图，每格最多 1 个，且永远不再叠加
+   ============================== */
+function startState(){
+  return {t:[6,8], st:[3,3,3,3,3], sg:0, eaten:0, noEat:0, turn:0, ply:0};
+}
+function cloneS(s){
+  return {t:[s.t[0],s.t[1]], st:s.st.slice(), sg:s.sg, eaten:s.eaten, noEat:s.noEat, turn:s.turn, ply:s.ply};
+}
+function kidAt(s,cell){
+  if(cell>=20){ const k=s.st[cell-20]; if(k>0) return k; }
+  return (s.sg>>cell)&1;
+}
+function kidCount(s){
+  let n=0; for(let i=0;i<5;i++) n+=s.st[i];
+  let m=s.sg, c=0; while(m){ m&=m-1; c++; }
+  return n+c;
+}
+function kidMoves(s){
+  const out=[], t0=s.t[0], t1=s.t[1];
+  for(let cell=0;cell<25;cell++){
+    if(cell===t0||cell===t1) continue;
+    if(!kidAt(s,cell)) continue;
+    for(const nb of NB[cell]){
+      if(nb===t0||nb===t1) continue;
+      if(kidAt(s,nb)) continue;          // 移动后不可再堆叠
+      out.push(cell*25+nb);
+    }
+  }
+  return out;
+}
+function tigerMoves(s,i){
+  const out=[];
+  const a=s.t[i], b=s.t[1-i];
+  for(const {n1,n2} of LINES[a]){
+    if(n1===b) continue;
+    if(kidAt(s,n1)>0){
+      if(n2>=0 && n2!==b && kidAt(s,n2)===0) out.push(n2*26+(n1+1));
+    }else{
+      out.push(n1*26);
+    }
+  }
+  return out;
+}
+function tigerStuck(s){ return tigerMoves(s,0).length===0 && tigerMoves(s,1).length===0; }
+
+/* ============ 落子 ============ */
+let S=startState();
+let selected=null, history=[], logLines=[], last=null, over=null;
+let mode='pve-kid', level=2, thinking=false, aiTimer=null;
+const DEPTH={1:2,2:4,3:6};
+
+function snapshot(){
+  return {S:cloneS(S), log:logLines.slice(), last:last?{...last}:null};
+}
+function restore(sn){
+  S=cloneS(sn.S); logLines=sn.log.slice(); last=sn.last?{...sn.last}:null;
+  selected=null; over=null; thinking=false;
+}
+
+function checkEnd(){
+  if(over) return;
+  if(S.eaten>=EAT_TO_WIN){ over={winner:'tigers'}; return; }
+  if(tigerStuck(S)){ over={winner:'kids'}; return; }
+  if(S.turn===0 && kidMoves(S).length===0){ over={winner:'tigers',reason:'stuck'}; return; }
+  if(S.noEat>=DRAW_PLIES){ over={winner:'draw'}; }
+}
+
+function applyKidMove(m){
+  history.push(snapshot());
+  const f=(m/25)|0, to=m%25;
+  if(f>=20 && S.st[f-20]>0) S.st[f-20]--;
+  else S.sg &= ~(1<<f);
+  S.sg |= (1<<to);
+  S.turn=1; S.noEat++; S.ply++;
+  logLines.push('小人 '+lab(f)+' → '+lab(to));
+  last={from:f,to,over:-1,eat:false};
+  selected=null;
+  checkEnd(); render(); scheduleAI();
+}
+function applyTigerMove(i,m){
+  history.push(snapshot());
+  const to=(m/26)|0, ov=(m%26)-1, from=S.t[i];
+  if(ov>=0){
+    if(ov>=20 && S.st[ov-20]>0) S.st[ov-20]--;
+    else S.sg &= ~(1<<ov);
+    S.eaten++; S.noEat=0;
+    logLines.push('老虎 '+lab(from)+' × '+lab(ov)+' → '+lab(to));
+  }else{
+    S.noEat++;
+    logLines.push('老虎 '+lab(from)+' → '+lab(to));
+  }
+  S.t[i]=to; S.turn=0; S.ply++;
+  last={from,to,over:ov,eat:ov>=0};
+  selected=null;
+  checkEnd(); render(); scheduleAI();
+}
+
+/* ============ 局面评估与搜索（人机） ============ */
+const WIN=1e6, NODE_CAP=520000;
+let nodes=0;
+
+function terminalScore(s){
+  if(s.eaten>=EAT_TO_WIN) return WIN-s.ply;
+  if(tigerStuck(s)) return -WIN+s.ply;
+  if(s.turn===0 && kidMoves(s).length===0) return WIN-s.ply;
+  if(s.noEat>=DRAW_PLIES) return 0;
+  return null;
+}
+function evalSt(s){
+  let sc=s.eaten*200;
+  const tm=tigerMoves(s,0).length+tigerMoves(s,1).length;
+  sc+=tm*20;
+  sc-=kidMoves(s).length*1.2;
+  for(let i=0;i<2;i++){
+    const a=s.t[i], b=s.t[1-i];
+    let blocked=0;
+    for(const {n1,n2} of LINES[a]){
+      if(n1===b){ blocked++; continue; }
+      if(kidAt(s,n1)>0 && (n2<0||n2===b||kidAt(s,n2)>0)) blocked++;
+    }
+    sc-=blocked*30;
+    if(tigerMoves(s,i).length===0) sc-=40;
+  }
+  return sc;
+}
+function search(s,depth,alpha,beta){
+  if(++nodes>NODE_CAP) return evalSt(s);
+  const term=terminalScore(s);
+  if(term!==null) return term;
+  if(depth<=0) return evalSt(s);
+  if(s.turn===0){
+    let best=Infinity;
+    for(const m of kidMoves(s)){
+      const n=cloneS(s); doKidSearch(n,m);
+      const v=search(n,depth-1,alpha,beta);
+      if(v<best) best=v;
+      if(best<beta) beta=best;
+      if(alpha>=beta) break;
+    }
+    return best;
+  }
+  let best=-Infinity;
+  for(let i=0;i<2;i++){
+    for(const m of tigerMoves(s,i)){
+      const n=cloneS(s); doTigerSearch(n,i,m);
+      const v=search(n,depth-1,alpha,beta);
+      if(v>best) best=v;
+      if(best>alpha) alpha=best;
+      if(alpha>=beta) break;
+    }
+    if(alpha>=beta) break;
+  }
+  return best;
+}
+function doKidSearch(s,m){
+  const f=(m/25)|0, to=m%25;
+  if(f>=20 && s.st[f-20]>0) s.st[f-20]--;
+  else s.sg &= ~(1<<f);
+  s.sg |= (1<<to);
+  s.turn=1; s.noEat++; s.ply++;
+}
+function doTigerSearch(s,i,m){
+  const to=(m/26)|0, ov=(m%26)-1;
+  if(ov>=0){
+    if(ov>=20 && s.st[ov-20]>0) s.st[ov-20]--;
+    else s.sg &= ~(1<<ov);
+    s.eaten++; s.noEat=0;
+  }else s.noEat++;
+  s.t[i]=to; s.turn=0; s.ply++;
+}
+function bestMove(s,depth){
+  if(terminalScore(s)!==null) return null;
+  nodes=0;
+  if(s.turn===0){
+    let bestV=Infinity, best=null;
+    for(const m of kidMoves(s)){
+      const n=cloneS(s); doKidSearch(n,m);
+      const v=search(n,depth-1,-Infinity,Infinity);
+      if(v<bestV){ bestV=v; best=m; }
+    }
+    return best===null?null:{side:0,move:best};
+  }
+  let bestV=-Infinity, best=null;
+  for(let i=0;i<2;i++){
+    for(const m of tigerMoves(s,i)){
+      const n=cloneS(s); doTigerSearch(n,i,m);
+      const v=search(n,depth-1,-Infinity,Infinity);
+      if(v>bestV){ bestV=v; best={i,m}; }
+    }
+  }
+  return best===null?null:{side:1,i:best.i,move:best.m};
+}
+
+/* ============ 人机调度 ============ */
+function aiSide(){
+  if(mode==='pve-kid') return 1;     // 电脑执老虎
+  if(mode==='pve-tiger') return 0;   // 电脑执小人
+  return -1;
+}
+function isHumanTurn(){ return mode==='pvp' || S.turn!==aiSide(); }
+function scheduleAI(){
+  clearTimeout(aiTimer);
+  if(over || mode==='pvp' || S.turn!==aiSide()){ return; }
+  thinking=true; render();
+  aiTimer=setTimeout(()=>{
+    if(over || S.turn!==aiSide()){ thinking=false; render(); return; }
+    const mv=bestMove(S, DEPTH[level]);
+    thinking=false;
+    if(!mv){ render(); return; }
+    if(mv.side===0) applyKidMove(mv.move);
+    else applyTigerMove(mv.i, mv.move);
+  }, 220);
+}
+
+/* ============ 渲染 ============ */
+function selMoves(){
+  if(!selected) return [];
+  if(selected.kind==='kid'){
+    return kidMoves(S).filter(m=>((m/25)|0)===selected.cell)
+      .map(m=>({to:m%25,eat:false,enc:m,kind:'kid'}));
+  }
+  return tigerMoves(S,selected.index)
+    .map(m=>({to:(m/26)|0,over:(m%26)-1,eat:(m%26)>0,enc:m,kind:'tiger'}));
+}
+function pieceHTML(cell){
+  if(S.t[0]===cell||S.t[1]===cell) return '<span class="piece tiger" aria-hidden="true">虎</span>';
+  const n=kidAt(S,cell);
+  if(n>0) return '<span class="piece kid" aria-hidden="true">人'+(n>1?'<b class="count">×'+n+'</b>':'')+'</span>';
+  return '';
+}
+function pointAria(cell,hint){
+  let s=lab(cell);
+  if(S.t[0]===cell||S.t[1]===cell) s+=' 老虎';
+  else{
+    const n=kidAt(S,cell);
+    if(n>1) s+=' 小人 '+n+' 个（成叠，不能再叠）';
+    else if(n===1) s+=(cell>=20&&S.st[cell-20]>0)?' 小人（尚未移动）':' 小人（已移动，不可再叠）';
+    else s+=' 空位';
+  }
+  if(hint) s+=hint.eat?' 可跳吃':' 可落子';
+  return s;
+}
+function render(){
+  const moves=selMoves();
+  const hints=new Map(moves.map(m=>[m.to,m]));
+  const human=!over&&!thinking&&isHumanTurn();
+  const canKid=human&&S.turn===0, canTiger=human&&S.turn===1;
+  let html='';
+  for(let cell=0;cell<25;cell++){
+    const r=(cell/5)|0, c=cell%5;
+    const ti=S.t[0]===cell?0:S.t[1]===cell?1:-1;
+    const n=kidAt(S,cell), hint=hints.get(cell);
+    const cls=['point'];
+    if((canKid&&n>0)||(canTiger&&ti>=0)) cls.push('selectable');
+    if(selected&&selected.cell===cell) cls.push('selected');
+    if(hint){ cls.push('hint'); if(hint.eat) cls.push('eat'); }
+    if(last&&last.to===cell) cls.push('last-to');
+    html+='<button type="button" class="'+cls.join(' ')+'" data-cell="'+cell+'" '+
+      'style="left:'+(10+c*20).toFixed(2)+'%;top:'+(10+r*20).toFixed(2)+'%" aria-label="'+
+      pointAria(cell,hint)+'">'+pieceHTML(cell)+'</button>';
+  }
+  pointsEl.innerHTML=html;
+
+  kidTotalEl.textContent=kidCount(S);
+  eatenNumEl.textContent=S.eaten;
+  plyNumEl.textContent=S.ply;
+  undoBtn.disabled=!canUndo();
+
+  eatenDotsEl.innerHTML='';
+  for(let i=0;i<EAT_TO_WIN;i++){
+    const d=document.createElement('i'); if(i<S.eaten) d.className='on';
+    eatenDotsEl.appendChild(d);
+  }
+
+  turnCard.className='turn '+(over?'over':S.turn===1?'tigers':'kids');
+  if(over){
+    turnTitle.textContent=over.winner==='kids'?'小人胜':over.winner==='tigers'?'老虎胜':'和棋';
+    turnHint.textContent=over.winner==='kids'?'两只老虎都被围住了':
+      over.winner==='tigers'?'老虎已经吃满 8 个小人':'连续 80 手没有吃子';
+  }else if(thinking){
+    turnTitle.textContent='电脑思考中…';
+    turnHint.textContent='难度：'+['','简单','普通','困难'][level];
+  }else{
+    const who=S.turn===0?'小人':'老虎';
+    turnTitle.textContent=(mode==='pvp'?who+'回合':(isHumanTurn()?'你的回合 · ':'电脑回合 · ')+who);
+    turnHint.textContent=selected?
+      (moves.length?'已选中 '+lab(selected.cell)+'，点高亮位置'+((selected.kind==='tiger')?'走或吃':'移动'):
+        '这个棋子暂时无路可走，换一个'):
+      (S.turn===0?'选一个小人，走到相邻的空点':'选一只老虎：走一步，或跳过相邻小人吃子');
+  }
+
+  if(logLines.length){
+    const tail=logLines.slice(-6), base=logLines.length-tail.length;
+    logEl.innerHTML=tail.map((t,i)=>'<li><b>'+(base+i+1)+'</b><span>'+t+'</span></li>')
+      .reverse().join('');
+  }else{
+    logEl.innerHTML='<li class="empty">选择棋子开始</li>';
+  }
+
+  if(over){
+    overEl.hidden=false;
+    if(over.winner==='kids'){
+      overIco.textContent='🛡️'; overTitle.textContent='小人胜';
+      overText.textContent='两只老虎都动弹不得，被结结实实地围住了。';
+    }else if(over.winner==='tigers'){
+      overIco.textContent='🐯'; overTitle.textContent='老虎胜';
+      overText.textContent='老虎吃掉了 '+S.eaten+' 个小人，剩下的已经围不住它们。';
+    }else{
+      overIco.textContent='🤝'; overTitle.textContent='和棋';
+      overText.textContent='连续 80 手没有吃子，双方握手言和。';
+    }
+  }else{
+    overEl.hidden=true;
+  }
+}
+
+/* ============ 交互 ============ */
+function pick(cell){
+  if(S.turn===0){ return kidAt(S,cell)>0?{kind:'kid',cell}:null; }
+  if(S.t[0]===cell) return {kind:'tiger',index:0,cell};
+  if(S.t[1]===cell) return {kind:'tiger',index:1,cell};
+  return null;
+}
+function onCell(cell){
+  if(over||thinking||!isHumanTurn()) return;
+  if(selected){
+    const mv=selMoves().find(m=>m.to===cell);
+    if(mv){
+      if(selected.kind==='kid') applyKidMove(mv.enc);
+      else applyTigerMove(selected.index,mv.enc);
+      return;
+    }
+    const p=pick(cell);
+    selected=p; render(); return;
+  }
+  const p=pick(cell);
+  if(p){ selected=p; render(); }
+}
+pointsEl.addEventListener('click',e=>{
+  const btn=e.target.closest('.point'); if(!btn) return;
+  onCell(Number(btn.dataset.cell));
+});
+
+function newGame(){
+  clearTimeout(aiTimer);
+  S=startState(); selected=null; history=[]; logLines=[]; last=null; over=null; thinking=false;
+  render(); scheduleAI();
+}
+function canUndo(){
+  if(!history.length||thinking) return false;
+  if(mode==='pvp') return true;
+  for(let i=history.length-1;i>=0;i--){
+    if(history[i].S.turn!==aiSide()) return true;
+  }
+  return false;
+}
+function undo(){
+  if(!canUndo()) return;
+  clearTimeout(aiTimer);
+  let sn=history.pop();
+  if(mode!=='pvp'){
+    while(history.length && sn.S.turn===aiSide()) sn=history.pop();
+  }
+  restore(sn); render();
+}
+undoBtn.addEventListener('click',undo);
+restartBtn.addEventListener('click',newGame);
+againBtn.addEventListener('click',newGame);
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&selected){ selected=null; render(); }
+});
+
+modeSeg.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  mode=b.dataset.mode;
+  [...modeSeg.children].forEach(x=>x.classList.toggle('on',x===b));
+  levelRow.hidden = mode==='pvp';
+  newGame();
+});
+levelSeg.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  level=Number(b.dataset.level);
+  [...levelSeg.children].forEach(x=>x.classList.toggle('on',x===b));
+  render();
+});
+
+/* ============ 棋盘装饰 ============ */
+(function buildGrid(){
+  let s='';
+  for(let i=0;i<N;i++){
+    const p=10+i*20;
+    s+='<line x1="10" y1="'+p+'" x2="90" y2="'+p+'"/>';
+    s+='<line x1="'+p+'" y1="10" x2="'+p+'" y2="90"/>';
+  }
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    s+='<circle cx="'+(10+c*20)+'" cy="'+(10+r*20)+'" r=".85"/>';
+  }
+  gridEl.innerHTML=s;
+  const ax=$('axisX'), ay=$('axisY');
+  for(let c=0;c<N;c++) ax.innerHTML+='<span style="left:'+(10+c*20)+'%">'+String.fromCharCode(65+c)+'</span>';
+  for(let r=0;r<N;r++) ay.innerHTML+='<span style="top:'+(10+r*20)+'%">'+(r+1)+'</span>';
+})();
+
+newGame();
+})();
+</script>
+</body>
+</html>

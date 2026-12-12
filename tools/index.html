@@ -47,7 +47,7 @@
 <div class="wrap">
   <header>
     <h1>工具箱</h1>
-    <p class="sub">四个日常小工具。<br>看看时间、查查天气、翻翻头条，或者直接把选择交给命运。</p>
+    <p class="sub">五个小工具。<br>看看时间、查查天气、翻翻头条、决定吃什么，或者给游戏算一套最优解。</p>
     <a class="back" href="../">← 返回鱼塘</a>
   </header>
   <div class="grid" id="grid"></div>
@@ -62,7 +62,8 @@
     {name:'佳期可数',path:'countdown/',cat:'TIME',icon:'⏳',tone:'gold',desc:'下一个节日还有多少天？法定假期、传统节日、西洋节日，还能添加自己的纪念日。',tags:['实时倒计时','可自定义']},
     {name:'天气查询',path:'weather/',cat:'WEATHER',icon:'☀️',tone:'green',desc:'搜城市或一键定位，看当前天气、未来五天预报和穿衣建议。无需注册。',tags:['实用工具','实时数据']},
     {name:'头条速览',path:'news/',cat:'NEWS',icon:'📰',tone:'accent',desc:'知乎日报，加上 36氪、极客公园、IT之家等国内科技媒体，一点直达原文。',tags:['新闻聚合','10 个信源']},
-    {name:'今天吃什么',path:'food/',cat:'DECISION',icon:'🍜',tone:'amber',desc:'选择困难症专用。滚轮一转，把决定交给命运，还能自己加候选清单。',tags:['决策骰子','可自定义']}
+    {name:'今天吃什么',path:'food/',cat:'DECISION',icon:'🍜',tone:'amber',desc:'选择困难症专用。滚轮一转，把决定交给命运，还能自己加候选清单。',tags:['决策骰子','可自定义']},
+    {name:'Poke\'Catch 最优解',path:'pokecatch/',cat:'CALC',icon:'🧮',tone:'violet',desc:'按游戏内置数据反推的配队计算器：算冒险与传说队伍的最优解，附带数据库和机制指南。纯本地运行。',tags:['配队计算','离线可用']}
   ];
   document.getElementById('grid').innerHTML=TOOLS.map(t=>
     '<a class="card" href="'+t.path+'" style="--tone:var(--'+t.tone+')">'+
